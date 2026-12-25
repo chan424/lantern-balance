@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lantern Balance</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Lantern Balance</h1>
+    <p>Classroom scale. Add weights. Watch the beam. Balance the unknown.</p>
+  </header>
+
+  <main>
+    <section class="scale-area">
+      <div class="beam-container" id="beamContainer">
+        <div class="beam" id="beam">
+          <div class="fulcrum"></div>
+          <div class="pan left-pan" id="leftPan">
+            <div class="pan-label">Left</div>
+            <div class="weights" id="leftWeights"></div>
+            <div class="mass">0 g</div>
+          </div>
+          <div class="pan right-pan" id="rightPan">
+            <div class="pan-label">Right</div>
+            <div class="weights" id="rightWeights"></div>
+            <div class="mass">0 g</div>
+          </div>
+        </div>
+      </div>
+      <div class="status" id="status">Place weights to begin</div>
+    </section>
+
+    <section class="controls">
+      <h2>Add weights</h2>
+      <div class="weight-buttons">
+        <button data-mass="1">1 g</button>
+        <button data-mass="5">5 g</button>
+        <button data-mass="10">10 g</button>
+        <button data-mass="20">20 g</button>
+        <button data-mass="50">50 g</button>
+        <button data-mass="100">100 g</button>
+      </div>
+      <div class="side-buttons">
+        <button id="addLeft" class="side">Add to left</button>
+        <button id="addRight" class="side">Add to right</button>
+      </div>
+      <div class="actions">
+        <button id="clearAll">Clear all</button>
+        <button id="mystery">New mystery</button>
+        <button id="reveal">Reveal mystery</button>
+      </div>
+      <div class="mystery-info" id="mysteryInfo">No mystery active</div>
+    </section>
+  </main>
+
+  <footer>
+    <p>All data stays in your browser. No accounts.</p>
+  </footer>
+
+  <script>
+    const beam = document.getElementById('beam');
+    const leftWeightsEl = document.getElementById('leftWeights');
+    const rightWeightsEl = document.getElementById('rightWeights');
+    const statusEl = document.getElementById('status');
+    const mysteryInfo = document.getElementById('mysteryInfo');
+    const leftMassEl = document.querySelector('.left-pan .mass');
+    const rightMassEl = document.querySelector('.right-pan .mass');
+
+    let leftMass = 0;
+    let rightMass = 0;
+    let selectedMass = 10;
+    let mysteryMass = 0;
+    let mysteryActive = false;
+    let mysterySide = 'left';
+
+    const weights = [1, 5, 10, 20, 50, 100];
+
+    function updateDisplay() {
+      leftMassEl.textContent = leftMass + ' g';
+      rightMassEl.textContent = rightMass + ' g';
+
+      const diff = leftMass - rightMass;
+      const maxTilt = 12;
+      const tilt = Math.max(-maxTilt, Math.min(maxTilt, diff / 5));
+      beam.style.transform = `rotate(${tilt}deg)`;
+
+      if (Math.abs(diff) < 0.5) {
+        statusEl.textContent = 'Balanced';
+        statusEl.className = 'status balanced';
+      } else if (diff > 0) {
+        statusEl.textContent = 'Left side heavier';
+        statusEl.className = 'status left';
+      } else {
+        statusEl.textContent = 'Right side heavier';
+        statusEl.className = 'status right';
+      }
+
+      renderWeights();
+      saveState();
+    }
+
+    function renderWeights() {
+      leftWeightsEl.innerHTML = '';
+      rightWeightsEl.innerHTML = '';
+      const leftGroups = countWeights(leftMass);
+      const rightGroups = countWeights(rightMass);
+      leftGroups.forEach(w => {
+        const el = document.createElement('div');
+        el.className = 'weight-block';
+        el.textContent = w + 'g';
+        el.style.height = Math.min(40, 12 + w / 5) + 'px';
+        leftWeightsEl.appendChild(el);
+      });
+      rightGroups.forEach(w => {
+        const el = document.createElement('div');
+        el.className = 'weight-block';
+        el.textContent = w + 'g';
+        el.style.height = Math.min(40, 12 + w / 5) + 'px';
+        rightWeightsEl.appendChild(el);
+      });
+    }
+
+    function countWeights(total) {
+      const result = [];
+      let remaining = total;
+      for (let w of [100, 50, 20, 10, 5, 1]) {
+        while (remaining >= w) {
+          result.push(w);
+          remaining -= w;
+        }
+      }
+      return result;
+    }
+
+    function addWeight(side) {
+      if (side === 'left') leftMass += selectedMass;
+      else rightMass += selectedMass;
+      updateDisplay();
+    }
+
+    document.querySelectorAll('.weight-buttons button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        selectedMass = parseInt(btn.dataset.mass);
+        document.querySelectorAll('.weight-buttons button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+
+    document.getElementById('addLeft').addEventListener('click', () => addWeight('left'));
+    document.getElementById('addRight').addEventListener('click', () => addWeight('right'));
+
+    document.getElementById('clearAll').addEventListener('click', () => {
+      leftMass = mysteryActive && mysterySide === 'left' ? mysteryMass : 0;
+      rightMass = mysteryActive && mysterySide === 'right' ? mysteryMass : 0;
+      updateDisplay();
+    });
+
+    document.getElementById('mystery').addEventListener('click', () => {
+      mysteryMass = [10, 15, 25, 30, 40, 50, 60, 75, 100][Math.floor(Math.random() * 9)];
+      mysterySide = Math.random() > 0.5 ? 'left' : 'right';
+      mysteryActive = true;
+      leftMass = mysterySide === 'left' ? mysteryMass : 0;
+      rightMass = mysterySide === 'right' ? mysteryMass : 0;
+      mysteryInfo.textContent = `Mystery on ${mysterySide} pan. Balance it.`;
+      updateDisplay();
+    });
+
+    document.getElementById('reveal').addEventListener('click', () => {
+      if (mysteryActive) {
+        mysteryInfo.textContent = `Mystery was ${mysteryMass} g on the ${mysterySide} side.`;
+        mysteryActive = false;
+      }
+    });
+
+    function saveState() {
+      localStorage.setItem('lantern-balance', JSON.stringify({ leftMass, rightMass, mysteryMass, mysteryActive, mysterySide }));
+    }
+
+    function loadState() {
+      const saved = localStorage.getItem('lantern-balance');
+      if (saved) {
+        const data = JSON.parse(saved);
+        leftMass = data.leftMass || 0;
+        rightMass = data.rightMass || 0;
+        mysteryMass = data.mysteryMass || 0;
+        mysteryActive = data.mysteryActive || false;
+        mysterySide = data.mysterySide || 'left';
+        if (mysteryActive) mysteryInfo.textContent = `Mystery on ${mysterySide} pan. Balance it.`;
+      }
+      updateDisplay();
+    }
+
+    // Initial select
+    document.querySelector('.weight-buttons button[data-mass="10"]').classList.add('active');
+    loadState();
+  </script>
+</body>
+</html>
